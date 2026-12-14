@@ -1,0 +1,12 @@
+<svg viewBox="0 0 100 62" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  {% if vehicle_type == "scooter" %}
+    <circle cx="21" cy="48" r="9"/>
+    <circle cx="77" cy="48" r="9"/>
+    <path d="M21 48h37l13-35h13M77 48l-6-35m-9 0h9v-5"/>
+  {% else %}
+    <circle cx="22" cy="45" r="14"/>
+    <circle cx="78" cy="45" r="14"/>
+    <path d="M22 45l16-25h26L48 45H22m26 0L34 15m-7 0h14M78 45L64 14h10"/>
+    {% if vehicle_type == "ebike" %}<path d="M53 23l-7 9h7l-5 8" stroke-width="2.5"/>{% endif %}
+  {% endif %}
+</svg>

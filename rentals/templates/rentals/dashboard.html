@@ -1,0 +1,216 @@
+{% extends "rentals/base.html" %}
+
+{% block content %}
+<section id="transport" class="screen" aria-labelledby="transport-title">
+  <header class="screen-header">
+    <div>
+      <h1 id="transport-title">Транспорт</h1>
+      <p>Выберите свободный транспорт, чтобы начать поездку.</p>
+    </div>
+    {% if perms.rentals.add_transport %}
+      <details class="add-vehicle" {% if vehicle_form.errors %}open{% endif %}>
+        <summary class="button">+ Добавить транспорт</summary>
+        <form class="surface form-panel" action="{% url 'rentals:vehicle_add' %}#transport" method="post">
+          {% csrf_token %}
+          <h2>Добавить транспорт</h2>
+          {{ vehicle_form.non_field_errors }}
+          {% for field in vehicle_form %}
+            <div class="field">
+              {{ field.label_tag }}
+              {{ field }}
+              {{ field.errors }}
+            </div>
+          {% endfor %}
+          <button class="button button--primary" type="submit">Добавить</button>
+        </form>
+      </details>
+    {% endif %}
+  </header>
+
+  {% include "rentals/notices.html" with notices=notices.general only %}
+  {% include "rentals/notices.html" with notices=notices.transport only %}
+
+  <dl class="fleet-overview" aria-label="Состояние проката">
+    <div><dt>Всего в парке</dt><dd>{{ vehicles|length }}</dd></div>
+    <div class="overview-available"><dt>Свободно</dt><dd>{{ available_count }}</dd></div>
+    <div><dt>В пути</dt><dd>{{ active_count }}</dd></div>
+    <div><dt>Ждут расчёта</dt><dd>{{ pending_count }}</dd></div>
+  </dl>
+
+  <div class="fleet-heading">
+    <h2>Парк транспорта</h2>
+    {% if vehicles %}
+      <label class="fleet-filter" hidden><input id="available-only" type="checkbox"> Только свободные</label>
+    {% endif %}
+  </div>
+  <ul class="fleet" aria-label="Список транспорта">
+    {% for vehicle in vehicles %}
+      <li class="vehicle-card" data-available="{{ vehicle.is_available|yesno:'yes,no' }}">
+        <div class="vehicle-visual vehicle-visual--{{ vehicle.vehicle_type }}" aria-hidden="true">
+          {% include "rentals/vehicle_icon.html" with vehicle_type=vehicle.vehicle_type only %}
+        </div>
+        <div class="vehicle-body">
+          <span class="badge {% if vehicle.is_available %}badge--green{% else %}badge--orange{% endif %}">{% if vehicle.is_available %}Доступен{% else %}Занят{% endif %}</span>
+          <h3>{{ vehicle.get_vehicle_type_display }}</h3>
+          <p class="serial">{{ vehicle.serial_number }}</p>
+        </div>
+        {% if vehicle.is_available and perms.rentals.change_transport and perms.rentals.add_rentsession %}
+          <form class="vehicle-action" action="{% url 'rentals:start' vehicle.pk %}" method="post">
+            {% csrf_token %}
+            <button class="button button--primary" type="submit" aria-label="Начать поездку, {{ vehicle.serial_number }}">Начать поездку <span aria-hidden="true">→</span></button>
+          </form>
+        {% endif %}
+      </li>
+    {% empty %}
+      <li class="empty surface">Транспорт пока не добавлен.</li>
+    {% endfor %}
+  </ul>
+  <p class="empty surface" id="no-available-vehicles" hidden>Сейчас весь транспорт занят.</p>
+</section>
+
+<section id="trips" class="screen" aria-labelledby="trips-title">
+  <header class="screen-header">
+    <div>
+      <h1 id="trips-title">Журнал поездок</h1>
+      <p>Открытые и последние 12 закрытых поездок. Часовой пояс — {{ time_zone }}.</p>
+    </div>
+    <div class="header-actions">
+      {% if perms.rentals.add_transport and perms.rentals.change_transport and perms.rentals.add_rentsession and perms.rentals.change_rentsession %}
+        <form action="{% url 'rentals:demo' %}" method="post">
+          {% csrf_token %}
+          <button class="button" type="submit">Создать 4 демо-поездки</button>
+        </form>
+      {% endif %}
+      <a class="button" href="{% url 'rentals:export' %}">Скачать CSV</a>
+    </div>
+  </header>
+  {% include "rentals/notices.html" with notices=notices.trips only %}
+  <div class="surface table-scroll" role="region" aria-label="Список поездок">
+    <table class="trips-table" role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Поездка</th>
+          <th scope="col" role="columnheader">Транспорт</th>
+          <th scope="col" role="columnheader">Начало</th>
+          <th scope="col" role="columnheader">Окончание</th>
+          <th scope="col" role="columnheader" class="align-right">Минуты</th>
+          <th scope="col" role="columnheader" class="align-right">Стоимость</th>
+          <th scope="col" role="columnheader">Статус</th>
+          <th scope="col" role="columnheader" class="align-right">Действие</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for rental in rentals %}
+          <tr id="trip-{{ rental.pk }}" role="row">
+            <th scope="row" role="rowheader" class="trip-number">№{{ rental.pk }}</th>
+            <td class="trip-id" role="cell"><strong>{{ rental.vehicle.get_vehicle_type_display }}</strong><small class="serial">{{ rental.vehicle.serial_number }}</small></td>
+            <td class="timestamp" role="cell">
+              <span class="cell-label" aria-hidden="true">Начало</span>
+              <time datetime="{{ rental.started_at|date:'c' }}">{{ rental.started_at|date:"H:i:s" }} <small>{{ rental.started_at|date:"d.m.Y" }}</small></time>
+            </td>
+            <td class="timestamp" role="cell">
+              <span class="cell-label" aria-hidden="true">Окончание</span>
+              {% if rental.ended_at %}
+                <time datetime="{{ rental.ended_at|date:'c' }}">{{ rental.ended_at|date:"H:i:s" }} <small>{{ rental.ended_at|date:"d.m.Y" }}</small></time>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td class="align-right" role="cell">
+              <span class="cell-label" aria-hidden="true">Минуты</span>
+              {{ rental.duration_minutes|default_if_none:"—" }}
+            </td>
+            <td class="align-right price" role="cell">
+              <span class="cell-label" aria-hidden="true">Стоимость</span>
+              {% if rental.cost is not None %}{{ rental.cost|floatformat:2 }} ₽{% else %}—{% endif %}
+            </td>
+            <td role="cell">
+              {% if rental.cost is not None %}
+                <span class="badge badge--green">{{ rental.status }}</span>
+              {% elif rental.ended_at %}
+                <span class="badge badge--orange">{{ rental.status }}</span>
+              {% else %}
+                <span class="badge badge--blue">{{ rental.status }}</span>
+              {% endif %}
+            </td>
+            <td class="align-right action-cell" role="cell">
+              {% if perms.rentals.change_rentsession and rental.cost is None %}
+                <form action="{% url 'rentals:finish' rental.pk %}" method="post">
+                  {% csrf_token %}
+                  {% if rental.ended_at %}
+                    <button class="button button--small button--primary" type="submit">Повторить расчёт</button>
+                  {% else %}
+                    <button class="button button--small button--primary" type="submit">Завершить</button>
+                  {% endif %}
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr role="row"><td role="cell" colspan="8" class="empty"><strong>Поездок пока нет</strong><p>Выберите свободный транспорт, чтобы начать.</p><a class="button" href="{% url 'rentals:dashboard' %}#transport">Перейти к транспорту</a></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+
+<section id="calculator" class="screen" aria-labelledby="calculator-title">
+  <header class="screen-header">
+    <div>
+      <h1 id="calculator-title">Калькулятор тарифа</h1>
+      <p>Рассчитайте стоимость без записи в журнал.</p>
+    </div>
+  </header>
+  <div class="calculator-layout">
+    <form class="surface form-panel" action="{% url 'rentals:quote' %}#calculator" method="post">
+      {% csrf_token %}
+      <h2>Параметры</h2>
+      {{ quote_form.non_field_errors }}
+      <div class="field">
+        {{ quote_form.vehicle_type.label_tag }}
+        {{ quote_form.vehicle_type }}
+        {{ quote_form.vehicle_type.errors }}
+      </div>
+      <div class="field">
+        {{ quote_form.minutes.label_tag }}
+        {{ quote_form.minutes }}
+        {{ quote_form.minutes.errors }}
+      </div>
+      <div class="field">
+        {{ quote_form.hour.label_tag }}
+        {{ quote_form.hour }}
+        <p class="hint" id="{{ quote_form.hour.auto_id }}_helptext">{{ quote_form.hour.help_text }}</p>
+        {{ quote_form.hour.errors }}
+      </div>
+      <button class="button button--primary" type="submit">Рассчитать</button>
+    </form>
+    <div class="quote-result" aria-live="polite">
+      {% if quote %}
+        <h2>Стоимость поездки</h2>
+        <p class="quote-cost">{{ quote.cost|floatformat:2 }} ₽</p>
+        <details class="exchange-details">
+          <summary>Запрос Django и ответ Flask</summary>
+          <div class="exchange">
+            <div>
+              <p>Django отправил POST /api/calculate</p>
+              <pre>{{ quote.request }}</pre>
+            </div>
+            <div>
+              <p>Flask ответил HTTP 200</p>
+              <pre>{{ quote.response }}</pre>
+            </div>
+          </div>
+        </details>
+      {% elif quote_form.errors %}
+        <h2>Стоимость пока не рассчитана</h2>
+        <p>Проверьте сообщение в форме и повторите расчёт.</p>
+      {% else %}
+        <h2>Стоимость поездки</h2>
+        <p class="quote-placeholder" aria-hidden="true">— ₽</p>
+        <p>Выберите параметры и нажмите «Рассчитать».</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

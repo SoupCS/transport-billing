@@ -1,0 +1,115 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Прокат транспорта</title>
+  <link rel="stylesheet" href="{% static 'rentals/dashboard.css' %}?v=workspace">
+  <link rel="stylesheet" href="{% static 'rentals/catalog.css' %}?v=ride">
+  {% if active and not active.ended_at %}<script src="{% static 'rentals/ride.js' %}" defer></script>{% endif %}
+</head>
+<body class="rental-site">
+  <a class="skip-link" href="#content">К содержимому</a>
+  <header class="rental-header">
+    <div class="rental-wrapper rental-header-inner">
+      <a class="brand" href="{% url 'rentals:catalog' %}"><span class="brand-mark" aria-hidden="true">↗</span>Прокат транспорта</a>
+      <nav aria-label="Основное меню">
+        {% if active %}<a class="current-ride-link" href="#current-ride">{% if active.ended_at %}Текущая поездка{% else %}В пути{% endif %}</a>{% endif %}
+        <a href="#catalog">Транспорт</a>
+        <a href="#my-rides">Мои поездки</a>
+      </nav>
+    </div>
+  </header>
+  <main class="rental-wrapper rental-main" id="content">
+    {% if active %}
+      <section id="current-ride" class="surface active-ride" aria-labelledby="active-title"
+        {% if not active.ended_at %}data-progress-url="{% url 'rentals:customer_progress' active.pk %}" data-elapsed="{{ elapsed_seconds }}"{% endif %}>
+        <div class="active-ride-heading">
+          <span class="badge {% if active.ended_at %}badge--orange{% else %}badge--green{% endif %}">{% if active.ended_at %}Ожидает расчёта{% else %}В пути{% endif %}</span>
+          <h1 id="active-title">{{ active.vehicle.get_vehicle_type_display }}</h1>
+          <p>{{ active.vehicle.serial_number }} · Старт в {{ active.started_at|date:"H:i" }}</p>
+        </div>
+        <dl class="ride-metrics">
+          <div>
+            <dt>{% if active.ended_at %}Длительность{% else %}Время в пути{% endif %}</dt>
+            <dd id="ride-elapsed">{{ elapsed_display }}</dd>
+          </div>
+          <div>
+            <dt>{% if active.ended_at %}Стоимость поездки{% else %}Текущая стоимость{% endif %}</dt>
+            <dd id="ride-cost" aria-live="polite">—</dd>
+          </div>
+        </dl>
+        <div class="active-ride-footer">
+          {% if active.ended_at %}
+            <p>Финиш в {{ active.ended_at|date:"H:i" }}. Время сохранено, стоимость ожидает расчёта.</p>
+          {% else %}
+            <p id="ride-price-note">Стоимость, если закончить поездку сейчас.</p>
+          {% endif %}
+          <form method="post" action="{% url 'rentals:customer_finish' active.pk %}">
+            {% csrf_token %}
+            <button class="button button--primary" type="submit">{% if active.ended_at %}Повторить расчёт{% else %}Завершить поездку{% endif %}</button>
+          </form>
+        </div>
+        {% include "rentals/notices.html" with notices=messages only %}
+      </section>
+    {% else %}
+      {% include "rentals/notices.html" with notices=messages only %}
+    {% endif %}
+
+    <section id="catalog" class="rental-section rental-catalog" aria-labelledby="catalog-title">
+      <header class="rental-section-heading">
+        {% if active %}
+          <h2 id="catalog-title">Доступный транспорт</h2>
+          <p>Новую поездку можно начать после завершения текущей.</p>
+        {% else %}
+          <h1 id="catalog-title">Доступный транспорт</h1>
+        {% endif %}
+      </header>
+      <ul class="fleet rental-fleet" aria-label="Доступный транспорт">
+        {% for vehicle, tariff in fleet %}
+          <li class="vehicle-card">
+            <div class="vehicle-visual vehicle-visual--{{ vehicle.vehicle_type }}" aria-hidden="true">
+              {% include "rentals/vehicle_icon.html" with vehicle_type=vehicle.vehicle_type only %}
+            </div>
+            <div class="vehicle-body">
+              <p class="serial">{{ vehicle.serial_number }}</p>
+              <h3>{{ vehicle.get_vehicle_type_display }}</h3>
+              <p class="rental-rate">{{ tariff.0 }}</p>
+              <p class="rate-detail">{{ tariff.1 }}{% if vehicle.vehicle_type == 'ebike' %} · День {{ day_start|stringformat:"02d" }}:00–{{ night_start|stringformat:"02d" }}:00{% endif %}</p>
+            </div>
+            {% if not active %}
+              <form method="post" action="{% url 'rentals:customer_start' vehicle.pk %}" class="vehicle-action">
+                {% csrf_token %}
+                <button class="button button--primary" type="submit" aria-label="Начать поездку, {{ vehicle.serial_number }}">Начать поездку <span aria-hidden="true">→</span></button>
+              </form>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="empty surface">Сейчас весь транспорт занят. Загляните позже.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section id="my-rides" class="rental-section" aria-labelledby="rides-title">
+      <header class="rental-section-heading">
+        <div><h2 id="rides-title">Мои поездки</h2><p>Поездки, начатые в этом браузере.</p></div>
+      </header>
+      {% if active %}
+        <p class="open-trip-link"><a href="#current-ride">Перейти к текущей поездке ↑</a></p>
+      {% endif %}
+      <ul class="rental-history surface" aria-label="Завершённые поездки">
+        {% for trip in completed %}
+          <li>
+            <div><strong>{{ trip.vehicle.get_vehicle_type_display }}</strong><p>{{ trip.vehicle.serial_number }} · {{ trip.started_at|date:"d.m.Y" }} · {{ trip.duration_minutes }} мин</p></div>
+            <strong class="history-cost">{{ trip.cost|floatformat:2 }} ₽</strong>
+          </li>
+        {% empty %}
+          <li class="empty">Здесь появятся завершённые поездки и их стоимость.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </main>
+  <footer class="rental-footer"><div class="rental-wrapper"><a href="{% url 'rentals:dashboard' %}">Кабинет оператора ↗</a></div></footer>
+</body>
+</html>

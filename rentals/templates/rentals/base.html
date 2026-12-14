@@ -1,0 +1,36 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Прокат транспорта{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'rentals/dashboard.css' %}?v=workspace">
+  <script src="{% static 'rentals/dashboard.js' %}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">К содержимому</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'rentals:dashboard' %}">
+        <span class="brand-mark" aria-hidden="true">↗</span>
+        <span>Прокат транспорта</span>
+      </a>
+      <nav class="menu" aria-label="Основное меню">
+        <a href="{% url 'rentals:dashboard' %}#transport" data-section="transport">Транспорт</a>
+        <a href="{% url 'rentals:dashboard' %}#trips" data-section="trips">Журнал <span class="menu-count" aria-label="Открытые поездки">{{ active_count|add:pending_count }}</span></a>
+        <a href="{% url 'rentals:dashboard' %}#calculator" data-section="calculator">Калькулятор</a>
+      </nav>
+      <div class="sidebar-footer">
+        <a href="{% url 'rentals:catalog' %}">Сайт проката <span aria-hidden="true">↗</span></a>
+        {% if not request.local_rental_demo %}
+          <a class="admin-link" href="{% url 'admin:index' %}">Админка <span aria-hidden="true">↗</span></a>
+        {% endif %}
+      </div>
+    </aside>
+    <main id="content" class="workspace" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

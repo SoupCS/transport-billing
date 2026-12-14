@@ -1,0 +1,11 @@
+{% if notices %}
+  <div class="notices">
+    {% for notice in notices %}
+      {% if notice.level_tag == "error" %}
+        <p class="notice notice--error" role="alert">{{ notice }}</p>
+      {% else %}
+        <p class="notice" role="status">{{ notice }}</p>
+      {% endif %}
+    {% endfor %}
+  </div>
+{% endif %}
